@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Конспекты лекций</title>
+<style>
+body{font:17px/1.5 system-ui;background:#f1f5f8;color:#182b3d;max-width:850px;margin:5vh auto;padding:16px}
+article,form{background:white;border-radius:16px;padding:24px;margin:16px 0;overflow-wrap:anywhere}
+input,button{box-sizing:border-box;font:inherit;padding:12px;border:1px solid #abbccc;border-radius:8px}
+input{display:block;width:100%;margin:6px 0 20px}
+button{color:white;background:#075e61;cursor:pointer}a{color:#065f80}strong{color:#075e61}
+[role=alert]{color:#a12925}small{color:#415566}
+</style>
+<main>
+{% if rows is defined %}
+<h1>Все задачи</h1><a href="/">Новая задача</a> · <a href="/jobs">Обновить</a>
+{% for j in rows %}
+<article><small>{{ j.date }} МСК · ID {{ j.id }}</small>
+<h2>{{ j.title }}</h2><p>{{ j.url }}</p><strong>{{ j.status }}</strong>
+{% if j.status == 'Успешно завершено' %} · <a href="/pdf/{{ j.id }}">Скачать PDF</a>
+{% elif j.status == 'Ошибка' %}<p role="alert">{{ j.error }}</p>{% endif %}</article>
+{% else %}<p>Пока нет задач.</p>{% endfor %}
+{% else %}
+<h1>Генератор конспектов лекций</h1>
+<p>Дайте публичную ссылку на MP4 с Яндекс Диска. Список задач и результаты видны всем.</p>
+<form method="post" action="/jobs">
+<label>Название лекции<input name="title" required></label>
+<label>Ссылка на видео<input name="url" type="text" required></label>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<button>Создать конспект</button></form>
+<a href="/jobs">Все задачи</a>
+{% endif %}
+</main></html>
