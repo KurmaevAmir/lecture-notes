@@ -1,0 +1,15 @@
+.DS_Store
+.env*
+.venv/
+__pycache__/
+*.pyc
+.terraform/
+*.tfstate*
+*.tfvars*
+*.tfplan
+crash*.log
+*.pem
+*key*.json
+*.mp4
+*.ogg
+*.pdf
