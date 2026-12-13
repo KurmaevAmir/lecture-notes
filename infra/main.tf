@@ -64,6 +64,7 @@ resource "yandex_message_queue" "jobs" {
 }
 
 resource "yandex_storage_bucket" "files" {
+  folder_id     = var.folder_id
   bucket        = "${var.prefix}-notes-${substr(sha256(var.folder_id), 0, 10)}"
   force_destroy = true
   anonymous_access_flags {
