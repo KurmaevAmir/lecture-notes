@@ -3,6 +3,12 @@ import subprocess
 from urllib.parse import urlsplit
 
 
+DISK_HOSTS = (
+    "disk.yandex.ru", "disk.yandex.com", "disk.yandex.kz",
+    "disk.yandex.by", "yadi.sk", "disk.360.yandex.ru",
+)
+
+
 class Invalid(Exception):
     """Сообщение, которое можно показать пользователю."""
 
@@ -10,10 +16,7 @@ class Invalid(Exception):
 def check_url(url):
     try:
         u = urlsplit(url)
-        if u.scheme == "https" and u.hostname in {
-            "disk.yandex.ru", "disk.yandex.com", "disk.yandex.kz",
-            "disk.yandex.by", "yadi.sk", "disk.360.yandex.ru"
-        } and u.path.strip("/") and not u.username:
+        if u.scheme == "https" and u.hostname in DISK_HOSTS and u.path.strip("/") and not u.username:
             return
     except ValueError:
         pass

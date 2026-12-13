@@ -10,6 +10,7 @@ from fastapi import FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+import media
 import storage
 
 app = FastAPI(
@@ -18,6 +19,7 @@ app = FastAPI(
 templates = Jinja2Templates(
     directory=Path(__file__).with_name("templates")
 )
+templates.env.globals["disk_hosts"] = media.DISK_HOSTS
 
 
 @app.middleware("http")
@@ -49,8 +51,14 @@ def create(request: Request, title: str = Form(""), url: str = Form("")):
             request=request, name="index.html", status_code=400,
             context={"error": "Заполните оба обязательных поля."},
         )
-    job = dict(id=str(uuid4()), title=title, url=url, created=time.time(),
-               status="В очереди", attempts=0)
+    job = dict(
+        id=str(uuid4()),
+        title=title,
+        url=url,
+        created=time.time(),
+        status="В очереди",
+        attempts=0
+    )
     storage.save(job)
     try:
         storage.enqueue(job["id"])

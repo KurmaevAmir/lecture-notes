@@ -1,0 +1,7 @@
+*
+
+!templates/
+
+!*.py
+!requirements.txt
+!templates/*.html

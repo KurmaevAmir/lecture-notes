@@ -9,6 +9,7 @@ input,button{box-sizing:border-box;font:inherit;padding:12px;border:1px solid #a
 input{display:block;width:100%;margin:6px 0 20px}
 button{color:white;background:#075e61;cursor:pointer}a{color:#065f80}strong{color:#075e61}
 [role=alert]{color:#a12925}small{color:#415566}
+#url-warning:not(:empty){margin:-10px 0 20px;padding:10px 14px;background:#fff3d6;color:#754300;border-radius:8px}
 </style>
 <main>
 {% if rows is defined %}
@@ -21,12 +22,41 @@ button{color:white;background:#075e61;cursor:pointer}a{color:#065f80}strong{colo
 {% else %}<p>Пока нет задач.</p>{% endfor %}
 {% else %}
 <h1>Генератор конспектов лекций</h1>
-<p>Дайте публичную ссылку на MP4 с Яндекс Диска. Список задач и результаты видны всем.</p>
+<p>Список задач и результаты видны всем.</p>
 <form method="post" action="/jobs">
 <label>Название лекции<input name="title" required></label>
-<label>Ссылка на видео<input name="url" type="text" required></label>
+<label>Публичная ссылка на MP4 с Яндекс Диска
+<input id="url" name="url" type="text" inputmode="url" required
+       placeholder="https://disk.yandex.ru/i/..." aria-describedby="url-warning"></label>
+<div id="url-warning" role="status" aria-live="polite"></div>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <button>Создать конспект</button></form>
 <a href="/jobs">Все задачи</a>
+<script>
+const link = document.getElementById("url");
+const warning = document.getElementById("url-warning");
+const diskHosts = {{ disk_hosts | tojson }};
+
+function updateWarning() {
+    const value = link.value.trim();
+    let message = "";
+    if (value) {
+        try {
+            const url = new URL(value);
+            if (!diskHosts.includes(url.hostname)) {
+                message = "Этот сайт не поддерживается. Загрузите видео на Яндекс Диск и вставьте публичную ссылку на файл.";
+            } else if (url.protocol !== "https:" || url.username || !url.pathname.replaceAll("/", "")) {
+                message = "Вставьте полную ссылку на файл с Яндекс Диска, которая начинается с https://.";
+            }
+        } catch {
+            message = "Проверьте адрес. Нужна полная публичная ссылка на видео с Яндекс Диска.";
+        }
+    }
+    warning.textContent = message;
+}
+
+link.addEventListener("input", updateWarning);
+updateWarning();
+</script>
 {% endif %}
 </main></html>
