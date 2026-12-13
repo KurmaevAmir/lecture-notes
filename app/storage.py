@@ -2,6 +2,7 @@ import json
 import os
 
 import boto3
+from boto3.s3.transfer import TransferConfig
 from botocore.config import Config
 
 BUCKET = os.environ["BUCKET"]
@@ -35,6 +36,20 @@ mq = boto3.client(
         }
     )
 )
+
+
+def upload_video(key, video):
+    # Две лекции уже обрабатываются параллельно в Worker.
+    transfer = TransferConfig(
+        multipart_threshold=8 * 1024**2,
+        multipart_chunksize=8 * 1024**2,
+        use_threads=False,
+    )
+    s3.upload_fileobj(
+        video, BUCKET, key,
+        ExtraArgs={"ContentType": "video/mp4"},
+        Config=transfer,
+    )
 
 
 def put(key, data, mime):

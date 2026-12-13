@@ -1,6 +1,7 @@
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 
 import requests
 from fastapi import FastAPI, Response
@@ -18,21 +19,24 @@ def cleanup(uid):
     db.s3.delete_object(Bucket=db.BUCKET, Key=f"tmp/{uid}.mp4")
 
 
-def copy_video(uid, href):
+def copy_video(job, href):
     start = time.monotonic()
-    key = f"tmp/{uid}.mp4"
+    key = f"tmp/{job['id']}.mp4"
     with requests.get(href, stream=True, timeout=(5, 15)) as r:
         if r.status_code in (403, 404, 410):
             raise media.Invalid("Файл по ссылке недоступен.")
         r.raise_for_status()
-        video = bytearray()
+        video = BytesIO()
         for chunk in r.iter_content(1024 * 1024):
-            video.extend(chunk)
-            if len(video) > 400 * 1024**2:
+            video.write(chunk)
+            if video.tell() > 400 * 1024**2:
                 raise media.Invalid("Размер видео превышает 400 МиБ.")
             if time.monotonic() - start > 70:
                 raise media.Invalid("Истекло время скачивания видео.")
-    db.put(key, video, "video/mp4")
+    job["stage"] = "сохранение MP4 в Object Storage"
+    video.seek(0)
+    db.upload_video(key, video)
+    job["stage"] = "создание подписанной ссылки на MP4"
     return db.s3.generate_presigned_url("get_object", Params={
         "Bucket": db.BUCKET, "Key": key}, ExpiresIn=300)
 
@@ -44,8 +48,12 @@ def advance(job):
     if "operation" not in job:
         job.update(status="В обработке", started=time.time())
         db.save(job)
-        job["stage"] = "проверка ссылки и загрузка видео"
-        video = copy_video(uid, media.disk(job["url"]))
+        job["stage"] = "проверка файла на Яндекс Диске"
+        media.check_video(job["url"])
+        job["stage"] = "получение ссылки для скачивания"
+        href = media.download_url(job["url"])
+        job["stage"] = "скачивание MP4 с Яндекс Диска"
+        video = copy_video(job, href)
         job["stage"] = "извлечение аудио"
         audio = media.extract(video)
         key = f"tmp/{uid}.ogg"
@@ -79,9 +87,14 @@ def process(message):
         except Exception as exc:
             job["attempts"] += 1
             stage = job.get("stage", "запуск")
-            print(uid, stage, type(exc).__name__, flush=True)
+            response = getattr(exc, "response", None)
+            if isinstance(response, dict):
+                code = response.get("Error", {}).get("Code")
+            else:
+                code = getattr(response, "status_code", None)
+            print(uid, stage, type(exc).__name__, "code", code, flush=True)
             if job["attempts"] >= 2:
-                job.update(status=DONE[1], error=f"Сбой на этапе «{stage}». Повторите позже.")
+                job.update(status=DONE[1], error=f"Не удалось выполнить этап ({stage}). Повторите позже.")
         if time.time() - job["created"] > 800:
             job.update(status=DONE[1], error="Истекло время обработки.")
         if job["status"] in DONE:

@@ -22,14 +22,15 @@ class Core(unittest.TestCase):
             r = requests.get.return_value
             r.status_code = 404
             with self.assertRaisesRegex(media.Invalid, "недоступен"):
-                media.disk("https://disk.yandex.ru/i/a")
+                media.check_video("https://disk.yandex.ru/i/a")
             r.status_code = 200
             r.json.return_value = {"type": "file", "mime_type": "audio/ogg"}
             with self.assertRaisesRegex(media.Invalid, "MP4"):
-                media.disk("https://disk.yandex.ru/i/a")
+                media.check_video("https://disk.yandex.ru/i/a")
             r.json.side_effect = [{"type": "file", "mime_type": "video/mp4"},
                                   {"href": "https://example.org/a"}]
-            self.assertEqual(media.disk("https://disk.yandex.ru/i/a"), "https://example.org/a")
+            media.check_video("https://disk.yandex.ru/i/a")
+            self.assertEqual(media.download_url("https://disk.yandex.ru/i/a"), "https://example.org/a")
 
     def test_opus(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -90,6 +91,23 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.job["attempts"], 1)
         self.process()
         self.assertEqual(self.job["status"], "Ошибка")
+
+    def test_video_upload(self):
+        response = self.w.requests.get.return_value.__enter__.return_value
+        response.iter_content.return_value = [b"first", b"second"]
+        self.w.copy_video(self.job, "https://example.org/a")
+        key, body = self.db.upload_video.call_args.args
+        self.assertEqual((key, body.read()), ("tmp/x.mp4", b"firstsecond"))
+        body.seek(0)
+        self.assertEqual(body.read(), b"firstsecond")
+
+    def test_upload_error(self):
+        self.db.upload_video.side_effect = TimeoutError
+        with patch.object(media, "check_video"), patch.object(media, "download_url"):
+            self.process()
+            self.process()
+        self.assertIn("сохранение MP4", self.job["error"])
+        self.notes.recognize.assert_not_called()
 
     def test_deadline(self):
         self.job["created"] -= 900

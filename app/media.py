@@ -23,24 +23,28 @@ def check_url(url):
     raise Invalid("Некорректная ссылка на видеофайл Яндекс Диска.")
 
 
-def disk(url):
-    check_url(url)
+def disk_request(url, path):
     import requests
     api = "https://cloud-api.yandex.net/v1/disk/public/resources"
 
-    def get(path):
-        r = requests.get(api + path, params={"public_key": url}, timeout=(4, 12))
-        if r.status_code in (400, 401, 403, 404, 410):
-            raise Invalid("Файл по ссылке недоступен. Проверьте публичный доступ.")
-        r.raise_for_status()
-        return r.json()
+    r = requests.get(api + path, params={"public_key": url}, timeout=(4, 12))
+    if r.status_code in (400, 401, 403, 404, 410):
+        raise Invalid("Файл по ссылке недоступен. Проверьте публичный доступ.")
+    r.raise_for_status()
+    return r.json()
 
-    meta = get("")
+
+def check_video(url):
+    check_url(url)
+    meta = disk_request(url, "")
     if meta.get("type") != "file" or meta.get("mime_type") != "video/mp4":
         raise Invalid("Нужен файл MP4 с MIME-типом video/mp4.")
     if meta.get("size", 0) > 400 * 1024**2:
         raise Invalid("Размер видео превышает 400 МиБ.")
-    href = get("/download")["href"]
+
+
+def download_url(url):
+    href = disk_request(url, "/download")["href"]
     if not href.startswith("https://"):
         raise Invalid("Яндекс Диск не вернул защищённую ссылку.")
     return href
